@@ -1,1 +1,16 @@
-{"name":"Hearth Household Expenses","short_name":"Hearth","start_url":"./index.html","display":"standalone","background_color":"#fafbf9","theme_color":"#152b25","icons":[]}
+{
+  "name": "Hearth Household Expenses",
+  "short_name": "Hearth",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fafbf9",
+  "theme_color": "#152b25",
+  "icons": [
+    {
+      "src": "assets/hearth-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
