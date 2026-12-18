@@ -7,9 +7,9 @@
   "theme_color": "#152b25",
   "icons": [
     {
-      "src": "assets/hearth-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "assets/hearth-icon.png",
+      "sizes": "128x128",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
