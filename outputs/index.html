@@ -10,6 +10,7 @@
       <a href="#overview" data-view="overview"><span aria-hidden="true">◐</span>Overview</a>
       <a href="#transactions" data-view="transactions"><span aria-hidden="true">≡</span>Transactions</a>
       <a href="#categories" data-view="categories"><span aria-hidden="true">◫</span>Categories</a>
+      <a href="#purchases" data-view="purchases"><span aria-hidden="true">▦</span>Purchases</a>
       <a href="#insights" data-view="insights"><span aria-hidden="true">↗</span>Insights</a>
       <a href="#budgets" data-view="budgets"><span aria-hidden="true">◎</span>Budgets</a>
     </nav>
@@ -29,6 +30,7 @@
     <section id="view-overview" class="view"></section>
     <section id="view-transactions" class="view hidden"></section>
     <section id="view-categories" class="view hidden"></section>
+    <section id="view-purchases" class="view hidden"></section>
     <section id="view-insights" class="view hidden"></section>
     <section id="view-budgets" class="view hidden"></section>
 
@@ -38,18 +40,20 @@
   <div id="tooltip" class="tooltip hidden" role="status"></div>
 </div>
 
-<dialog id="gmailDialog"><form method="dialog"><button class="close" aria-label="Close">×</button><p class="eyebrow">GMAIL CONNECTION</p><h2>Connect your Gmail?</h2><p class="help">Choose the bank whose transaction alerts you want to import, or All my banks. Hearth searches Gmail for recent emails that mention that bank and reads them to find debits.</p><label>Bank<select id="bankSelect"><option value="">Choose a bank</option><option>All my banks</option><option>State Bank of India</option><option>HDFC Bank</option><option>ICICI Bank</option><option>Axis Bank</option><option>Kotak Mahindra Bank</option><option>Punjab National Bank</option><option>Bank of Baroda</option><option>Canara Bank</option><option>Union Bank of India</option><option>IDFC FIRST Bank</option><option>Yes Bank</option><option>IndusInd Bank</option><option>American Express</option><option>Other (enter below)</option></select></label><label id="customBankWrap" class="hidden">Bank name<input id="customBank" placeholder="Name appearing in email subject"></label><button class="primary full" id="gmailConsent" type="button">Continue to Google permission</button></form></dialog>
+<dialog id="gmailDialog"><form method="dialog"><button class="close" aria-label="Close">×</button><p class="eyebrow">GMAIL CONNECTION</p><h2>Connect your Gmail?</h2><p class="help">Choose the bank whose transaction alerts you want to import, or All my banks. Hearth searches Gmail for recent emails that mention that bank and reads them to find debits.</p><label>Bank<select id="bankSelect"><option value="">Choose a bank</option><option>All my banks</option><option>State Bank of India</option><option>HDFC Bank</option><option>ICICI Bank</option><option>Axis Bank</option><option>Kotak Mahindra Bank</option><option>Punjab National Bank</option><option>Bank of Baroda</option><option>Canara Bank</option><option>Union Bank of India</option><option>IDFC FIRST Bank</option><option>Yes Bank</option><option>IndusInd Bank</option><option>American Express</option><option>Other (enter below)</option></select></label><label id="customBankWrap" class="hidden">Bank name<input id="customBank" placeholder="Name appearing in email subject"></label><label class="check"><input type="checkbox" id="readOrders" checked> Also read order emails (Blinkit, Zepto, Swiggy, Zomato, BigBasket, JioMart, Amazon, Flipkart, Myntra) to see what you bought</label><button class="primary full" id="gmailConsent" type="button">Continue to Google permission</button></form></dialog>
 
 <dialog id="cashDialog"><form method="dialog" id="cashForm"><button class="close" aria-label="Close">×</button><input type="hidden" name="id"><p class="eyebrow" id="cashEyebrow">MANUAL ENTRY</p><h2 id="cashTitle">Add an expense</h2>
   <label>What was it?<input required name="merchant" placeholder="e.g. Vegetables, cab ride"></label>
   <div class="row"><label>Amount (₹)<input required name="amount" type="number" min="0.01" step="0.01" placeholder="0.00"></label><label>Date<input required name="date" type="date"></label></div>
   <div class="row"><label>Category<select name="category" id="cashCategory"></select></label><label>Payment method<select name="method" id="cashMethod"></select></label></div>
+  <div class="row"><label>Type of place<select name="place" id="cashPlace"></select></label><label>Nature<select name="nature" id="cashNature"></select></label></div>
+  <label>Items bought <span class="muted">(one per line, e.g. Milk 1L x2 - 68)</span><textarea name="items" rows="3" placeholder="Milk 1L x2 - 68&#10;Bread - 45&#10;Onion 1kg"></textarea></label>
   <div class="row"><label>Paid by<input name="person" placeholder="Name" value="You"></label><label>Account <span class="muted">(optional)</span><input name="account" placeholder="e.g. HDFC ••1234"></label></div>
   <label>Tags <span class="muted">(comma separated, e.g. Goa trip, Diwali)</span><input name="tags" placeholder="Add tags"></label>
   <label>Note <span class="muted">(optional)</span><input name="note" placeholder="Add a little detail"></label>
-  <label class="check"><input type="checkbox" name="makeRule"> Always put this merchant in this category</label>
+  <label class="check"><input type="checkbox" name="makeRule"> Always use this category and type of place for this merchant</label>
   <button class="primary full" id="cashSave">Save expense</button><button class="secondary danger full hidden" id="deleteTxn" type="button">Delete this expense</button></form></dialog>
 
 <dialog id="importDialog"><form method="dialog" id="importForm"><button class="close" aria-label="Close">×</button><p class="eyebrow">EMAIL IMPORT</p><h2>Capture a transaction</h2><p class="help">Paste the text of a transaction email or drop in an <b>.eml</b> file. Hearth detects common amount, merchant, and date formats. Nothing is sent anywhere.</p><label>Transaction email<textarea name="email" rows="7" placeholder="Paste transaction email text here…"></textarea></label><label class="file">Choose .eml file<input type="file" id="emlFile" accept=".eml,message/rfc822"></label><div id="detected" class="detected"></div><button class="primary full" id="parseBtn" type="button">Find transaction details</button></form></dialog>
 
-<script src="core.js"></script><script src="gmail.js"></script><script src="ui.js"></script></body></html>
+<script src="core.js"></script><script src="gmail.js"></script><script src="orders.js"></script><script src="ui.js"></script></body></html>
