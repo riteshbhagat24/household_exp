@@ -32,7 +32,7 @@ function refreshImported(x,t){x.message=t.message;x.vpa=t.vpa||x.vpa;let changed
 function eg(list){return list.length?` (e.g. “${list.join('”, “')}”)`:''}
 // Gmail sometimes keeps a long HTML body as an attachment (body.attachmentId) instead of inline data.
 async function loadStoredBodies(token,id,part){if(!part)return;if(/^text\/(plain|html)$/.test(part.mimeType||'')&&!part.body?.data&&part.body?.attachmentId){try{const r=await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}/attachments/${part.body.attachmentId}`,{headers:{Authorization:`Bearer ${token}`}});if(r.ok)part.body.data=(await r.json()).data}catch{}}for(const p of part.parts||[])await loadStoredBodies(token,id,p)}
-function currentUserName(){try{return JSON.parse(sessionStorage.getItem('hearth-google-login')||'{}').name||'You'}catch{return 'You'}}
+function currentUserName(){try{return JSON.parse(localStorage.getItem('hearth-google-login')||'{}').name||'You'}catch{return 'You'}}
 // Money coming in is not an expense. UPI debit alerts also say "credited to VPA", so a debit word wins over a plain "credited".
 function isCredit(s){if(/\b(refund(?:ed)?|reversal|reversed)\b/i.test(s))return true;return /\b(?:has been|is|was|been)\s+credited\b|\bcredited\s+(?:to|in(?:to)?)\s+your\b|\breceived\s+(?:a\s+)?(?:payment|INR|Rs|₹)|\bdeposited\b/i.test(s)&&!/\b(debited|spent|purchase|paid|withdrawn|charged|sent|used\s+(?:for|at)|using\s+your|(?:txn|transaction)\s+of)\b/i.test(s)}
 const CUR='(?:INR|Rs\\.?|₹)\\s*',NUM='(\\d[\\d,]*(?:\\.\\d{1,2})?)';

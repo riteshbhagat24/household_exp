@@ -235,7 +235,7 @@ Tap your initial at the top right. **Sign out** locks Hearth and keeps your data
 | `hearth-dismissed-gmail-v1` | Deleted Gmail imports, so they aren't imported again |
 | `hearth-ui-v1` | Screen settings (period, filters, page size) |
 
-The signed-in name is kept in `sessionStorage` (`hearth-google-login`) and cleared on sign-out.
+The signed-in name and email are kept in `localStorage` (`hearth-google-login`), so you stay signed in on that device until you sign out.
 
 - **Backing up:** use **Export CSV**. To move your data to another device, export it from the old one; importing a CSV isn't built in yet.
 
