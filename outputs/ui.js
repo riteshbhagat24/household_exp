@@ -1,14 +1,16 @@
-// Screens: Overview, Transactions, Categories, Insights, Budgets. Data and calculations live in core.js.
+// Screens: Overview, Transactions, Categories, Purchases, Insights, Budgets. Data and calculations live in core.js.
 
 const UI_KEY = 'hearth-ui-v1';
-const VIEWS = { overview: 'Overview', transactions: 'Transactions', categories: 'Categories', insights: 'Insights', budgets: 'Budgets' };
-const EYEBROWS = { overview: 'YOUR HOUSEHOLD', transactions: 'EVERY EXPENSE', categories: 'WHERE IT GOES', insights: 'PATTERNS AND HABITS', budgets: 'PLAN AHEAD' };
+const VIEWS = { overview: 'Overview', transactions: 'Transactions', categories: 'Categories', purchases: 'Purchases', insights: 'Insights', budgets: 'Budgets' };
+const EYEBROWS = { overview: 'YOUR HOUSEHOLD', transactions: 'EVERY EXPENSE', categories: 'WHERE IT GOES', purchases: 'WHAT YOU BOUGHT', insights: 'PATTERNS AND HABITS', budgets: 'PLAN AHEAD' };
 const PAGE_SIZES = [10, 20, 50, 100];
 // Fixed colour per payment method (validated categorical order); the legend always shows the name and value too.
 const METHOD_COLORS = { 'UPI': '#257de0', 'Credit card': '#f47230', 'Debit card': '#00b894', 'Bank transfer': '#f2a600', 'ATM cash': '#ee7fac', 'Cash': '#008a17', 'Other': '#6a4ce2' };
 const BAR = '#28644f';
+// Nature of expense uses the first four slots of the same validated order.
+const NATURE_COLORS = { 'Essential': '#257de0', 'Lifestyle': '#f47230', 'Savings & loans': '#00b894', 'Other': '#f2a600' };
 
-const blankFilters = () => ({ q: '', category: 'all', source: 'all', method: 'all', account: 'all', person: 'all', tag: 'all', min: '', max: '' });
+const blankFilters = () => ({ q: '', category: 'all', source: 'all', method: 'all', account: 'all', person: 'all', tag: 'all', place: 'all', nature: 'all', itemGroup: 'all', min: '', max: '' });
 const state = Object.assign({
   view: 'overview', period: 'this-month', custom: {},
   tx: { period: 'all', custom: {}, ...blankFilters(), sort: 'date-desc', pageSize: 10, page: 1 },
@@ -63,20 +65,25 @@ function chartTable(id, items, caption) {
 function tableToggle(id) { return `<button class="link-btn" data-table="${id}">${tables[id] ? 'Show chart' : 'Show table'}</button>`; }
 
 // Ranked horizontal bars: identity comes from icon and label, the bar shows magnitude.
-function rankList(rows, { total, empty = 'Nothing to show for this period.', limit } = {}) {
+function rankList(rows, { total, empty = 'Nothing to show for this period.', limit, unit = 'txn' } = {}) {
   if (!rows.length) return `<p class="empty">${empty}</p>`;
   const top = Math.max(...rows.map(r => r.total), 1); const list = limit ? rows.slice(0, limit) : rows;
-  return `<ul class="rank">${list.map(r => `<li ${r.go ? `data-go="${esc(r.go)}" tabindex="0" role="button"` : ''}><span class="rank-icon">${r.icon || '•'}</span><span class="rank-main"><span class="rank-top"><b>${esc(r.key)}</b><span class="rank-amt">${money(r.total)}</span></span><span class="meter"><span style="width:${(r.total / top * 100).toFixed(1)}%"></span></span><small>${r.count} txn${r.count === 1 ? '' : 's'}${total ? ` · ${(r.total / total * 100).toFixed(1)}%` : ''}${r.extra ? ' · ' + r.extra : ''}</small></span></li>`).join('')}</ul>`;
+  return `<ul class="rank">${list.map(r => `<li ${r.go ? `data-go="${esc(r.go)}" tabindex="0" role="button"` : ''}><span class="rank-icon">${r.icon || '•'}</span><span class="rank-main"><span class="rank-top"><b>${esc(r.key)}</b><span class="rank-amt">${money(r.total)}</span></span><span class="meter"><span style="width:${(r.total / top * 100).toFixed(1)}%"></span></span><small>${r.count} ${unit}${r.count === 1 ? '' : 's'}${total ? ` · ${(r.total / total * 100).toFixed(1)}%` : ''}${r.extra ? ' · ' + r.extra : ''}</small></span></li>`).join('')}</ul>`;
 }
 
 // One stacked bar with a 2px surface gap between segments, plus a legend that doubles as the table.
-function methodSplit(list) {
-  const groups = groupSum(list, x => x.method || 'Other'), total = sum(list);
+// Entities keep a fixed colour in a fixed order, whatever the period shows.
+function splitBar(list, keyFn, order, colors, goKind, label, notes = {}) {
+  const groups = groupSum(list, keyFn), total = sum(list);
   if (!total) return '<p class="empty">No spending in this period.</p>';
-  const ordered = METHODS.map(m => groups.find(g => g.key === m)).filter(Boolean);
-  return `<div class="stack" role="img" aria-label="Spending by payment method">${ordered.map(g => `<span style="flex:${g.total};background:${METHOD_COLORS[g.key]}" data-tip="${esc(g.key)}: ${money(g.total)} (${(g.total / total * 100).toFixed(1)}%)"></span>`).join('')}</div>
-  <ul class="legend">${ordered.map(g => `<li data-go="${esc('method:' + g.key)}" tabindex="0" role="button"><i style="background:${METHOD_COLORS[g.key]}"></i><span>${esc(g.key)}</span><b>${money(g.total)}</b><small>${(g.total / total * 100).toFixed(1)}% · ${g.count}</small></li>`).join('')}</ul>`;
+  const ordered = order.map(m => groups.find(g => g.key === m)).filter(Boolean);
+  return `<div class="stack" role="img" aria-label="${esc(label)}">${ordered.map(g => `<span style="flex:${g.total};background:${colors[g.key]}" data-tip="${esc(g.key)}: ${money(g.total)} (${(g.total / total * 100).toFixed(1)}%)"></span>`).join('')}</div>
+  <ul class="legend">${ordered.map(g => `<li data-go="${esc(goKind + ':' + g.key)}" tabindex="0" role="button"><i style="background:${colors[g.key]}"></i><span>${esc(g.key)}${notes[g.key] ? `<small class="muted legend-note">${esc(notes[g.key])}</small>` : ''}</span><b>${money(g.total)}</b><small>${(g.total / total * 100).toFixed(1)}% · ${g.count}</small></li>`).join('')}</ul>`;
 }
+function methodSplit(list) { return splitBar(list, x => x.method || 'Other', METHODS, METHOD_COLORS, 'method', 'Spending by payment method'); }
+function natureSplit(list) { return splitBar(list, natureOf, NATURES.map(n => n[0]), NATURE_COLORS, 'nature', 'Spending by nature of expense', Object.fromEntries(NATURES)); }
+function placeRows(list, total) { return groupSum(list, placeOf).map(g => ({ ...g, icon: placeIcon(g.key), go: 'place:' + g.key, extra: esc(placeCategory(g.key)) })); }
+function placeCategory(name) { return (PLACE_TYPES.find(p => p[0] === name) || [])[2] || ''; }
 
 // Spending by day for short ranges, by month for longer ones.
 function trendItems(list, range) {
@@ -104,9 +111,15 @@ function change(cur, prev) {
   const pct = (cur - prev) / prev * 100, up = pct > 0;
   return `<span class="delta ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(pct).toFixed(0)}% ${up ? 'more' : 'less'} than previous period (${money(prev)})</span>`;
 }
+function itemsPreview(items) {
+  if (!items?.length) return '';
+  const names = items.slice(0, 4).map(i => esc(i.name) + (i.qty > 1 ? ' ×' + i.qty : '')).join(', ');
+  return `<small class="items-line">🧺 ${names}${items.length > 4 ? ` +${items.length - 4} more` : ''}</small>`;
+}
 function txnRow(x, { selectable } = {}) {
-  const meta = [esc(x.category), esc(x.method || ''), x.account ? esc(x.account) : '', esc(x.person || 'You'), x.note ? esc(x.note) : ''].filter(Boolean).join(' · ');
-  return `<div class="txn" data-id="${esc(x.id)}" role="button" tabindex="0" aria-label="Edit ${esc(x.merchant)}">${selectable ? `<input type="checkbox" class="pick" data-pick="${esc(x.id)}" ${selected.has(x.id) ? 'checked' : ''} aria-label="Select ${esc(x.merchant)}">` : ''}<div class="merchant-icon">${categoryIcon(x.category)}</div><div class="txn-main"><b>${esc(x.merchant)}</b><small>${meta}</small>${x.tags?.length ? `<span class="chips">${x.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</span>` : ''}</div><span class="source">${x.source === 'email' ? 'EMAIL' : 'CASH'}</span><div class="amount">−${money(x.amount)}</div></div>`;
+  const place = placeOf(x);
+  const meta = [esc(x.category), place !== 'Not identified' ? esc(place) : '', x.orderStore ? esc(x.orderStore) : '', esc(x.method || ''), x.account ? esc(x.account) : '', esc(x.person || 'You'), x.note ? esc(x.note) : ''].filter(Boolean).join(' · ');
+  return `<div class="txn" data-id="${esc(x.id)}" role="button" tabindex="0" aria-label="Edit ${esc(x.merchant)}">${selectable ? `<input type="checkbox" class="pick" data-pick="${esc(x.id)}" ${selected.has(x.id) ? 'checked' : ''} aria-label="Select ${esc(x.merchant)}">` : ''}<div class="merchant-icon">${categoryIcon(x.category)}</div><div class="txn-main"><b>${esc(x.merchant)}</b><small>${meta}</small>${itemsPreview(x.items)}${x.tags?.length ? `<span class="chips">${x.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</span>` : ''}</div><span class="source">${({ email: 'EMAIL', order: 'ORDER' })[x.source] || 'CASH'}</span><div class="amount">−${money(x.amount)}</div></div>`;
 }
 function groupedRows(list, opts) {
   let html = '', last = '';
@@ -136,6 +149,8 @@ function renderOverview() {
     <div class="grid">
       ${card(`Spending by ${trend.unit}`, barChart('ov-trend', trend.items, { labelEvery: trend.labelEvery, avgLine: true, caption: `Spending by ${trend.unit}, ${periodLabel()}` }), { wide: true, action: tableToggle('ov-trend') })}
       ${card('Top categories', rankList(cats.map(c => ({ ...c, icon: categoryIcon(c.key), go: 'cat:' + c.key })), { total, limit: 6 }), { action: '<a class="link-btn" href="#categories">All categories →</a>' })}
+      ${card('Essential vs lifestyle', natureSplit(list))}
+      ${card('Where you spent', rankList(placeRows(list, total), { total, limit: 6 }), { action: '<a class="link-btn" href="#categories">All places →</a>' })}
       ${card('Payment methods', methodSplit(list))}
       ${card('Top merchants', rankList(groupSum(list, x => x.merchant).map(m => ({ ...m, icon: categoryIcon(list.find(x => x.merchant === m.key)?.category), go: 'q:' + m.key })), { total, limit: 6 }))}
       ${card('Recent transactions', list.length ? `<div class="transactions">${groupedRows([...list].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8))}</div>` : emptyState(), { action: '<a class="link-btn" href="#transactions">View all →</a>' })}
@@ -150,8 +165,10 @@ function filteredTransactions() {
     && (f.category === 'all' || x.category === f.category) && (f.source === 'all' || x.source === f.source)
     && (f.method === 'all' || (x.method || 'Other') === f.method) && (f.account === 'all' || (x.account || x.bank || '') === f.account)
     && (f.person === 'all' || (x.person || 'You') === f.person) && (f.tag === 'all' || x.tags?.includes(f.tag))
+    && (f.place === 'all' || placeOf(x) === f.place) && (f.nature === 'all' || natureOf(x) === f.nature)
+    && (f.itemGroup === 'all' || (x.items || []).some(i => itemGroupIn(i.name, x) === f.itemGroup))
     && (f.min === '' || x.amount >= +f.min) && (f.max === '' || x.amount <= +f.max)
-    && (!q || [x.merchant, x.note, x.category, x.account, x.person, ...(x.tags || [])].join(' ').toLowerCase().includes(q)));
+    && (!q || [x.merchant, x.note, x.category, placeOf(x), x.orderStore, x.account, x.person, ...(x.tags || []), ...(x.items || []).map(i => i.name)].join(' ').toLowerCase().includes(q)));
   const sorters = { 'date-desc': (a, b) => b.date.localeCompare(a.date) || b.amount - a.amount, 'date-asc': (a, b) => a.date.localeCompare(b.date), 'amount-desc': (a, b) => b.amount - a.amount, 'amount-asc': (a, b) => a.amount - b.amount, 'merchant': (a, b) => a.merchant.localeCompare(b.merchant) };
   return list.sort(sorters[f.sort] || sorters['date-desc']);
 }
@@ -170,9 +187,12 @@ function renderTransactions() {
   $('#view-transactions').innerHTML = `
     <div class="filters-bar ${filtersOpen ? 'open' : ''}">
       <button class="secondary small filter-toggle" id="filterToggle" aria-expanded="${filtersOpen}">Filters${activeFilters ? ` (${activeFilters})` : ''}</button>
-      <input type="search" id="txSearch" placeholder="Search merchant, note, tag…" value="${esc(f.q)}" aria-label="Search transactions">
+      <input type="search" id="txSearch" placeholder="Search merchant, item, note, tag…" value="${esc(f.q)}" aria-label="Search transactions">
       <select data-f="category" aria-label="Category">${options(categoryNames(), f.category, 'All categories')}</select>
-      <select data-f="source" aria-label="Source"><option value="all">All sources</option><option value="email" ${f.source === 'email' ? 'selected' : ''}>Email imports</option><option value="cash" ${f.source === 'cash' ? 'selected' : ''}>Added by hand</option></select>
+      <select data-f="place" aria-label="Type of place">${options(placeNames(), f.place, 'All types of place')}</select>
+      <select data-f="nature" aria-label="Nature of expense">${options(NATURES.map(n => n[0]), f.nature, 'Essential and lifestyle')}</select>
+      <select data-f="itemGroup" aria-label="Items bought">${options(itemGroupNames(), f.itemGroup, 'All items')}</select>
+      <select data-f="source" aria-label="Source"><option value="all">All sources</option><option value="email" ${f.source === 'email' ? 'selected' : ''}>Email imports</option><option value="cash" ${f.source === 'cash' ? 'selected' : ''}>Added by hand</option><option value="order" ${f.source === 'order' ? 'selected' : ''}>From order emails</option></select>
       <select data-f="method" aria-label="Payment method">${options(METHODS, f.method, 'All payment methods')}</select>
       <select data-f="account" aria-label="Account">${options(uniq(x => x.account || x.bank), f.account, 'All accounts')}</select>
       <select data-f="person" aria-label="Paid by">${options(uniq(x => x.person || 'You'), f.person, 'Everyone')}</select>
@@ -202,22 +222,60 @@ function renderCategories() {
   const range = currentRange(), list = data.filter(x => inRange(x, range)), total = sum(list), days = elapsedDays(range, list);
   const groups = new Map(groupSum(list, x => x.category).map(g => [g.key, g]));
   const rows = categoryNames().map(c => groups.get(c) || { key: c, total: 0, count: 0 }).filter(g => state.showEmptyCategories || g.total > 0).sort((a, b) => b.total - a.total)
-    .map(g => ({ ...g, icon: categoryIcon(g.key), go: 'cat:' + g.key, extra: g.count ? `avg ${money(g.total / g.count, { round: true })} · ${money(g.total / days, { round: true })}/day` : '' }));
+    .map(g => ({ ...g, icon: categoryIcon(g.key), go: 'cat:' + g.key, extra: g.count ? `avg ${money(g.total / g.count, { round: true })} · ${money(g.total / days, { round: true })}/day` + placeBreakdown(list.filter(x => x.category === g.key)) : '' }));
   const months = monthsBack(6), activeCats = [...new Set(data.filter(x => x.date.slice(0, 7) >= months[0]).map(x => x.category))];
   const cell = new Map(); data.forEach(x => { const m = x.date.slice(0, 7); if (m >= months[0]) cell.set(x.category + '|' + m, (cell.get(x.category + '|' + m) || 0) + +x.amount); });
   const peak = Math.max(1, ...cell.values());
   const heat = activeCats.length ? `<div class="table-scroll"><table class="heat"><thead><tr><th>Category</th>${months.map(m => `<th class="num">${fmtMonth(m)}</th>`).join('')}<th class="num">6-month avg</th></tr></thead><tbody>${activeCats.sort((a, b) => months.reduce((s, m) => s + (cell.get(b + '|' + m) || 0), 0) - months.reduce((s, m) => s + (cell.get(a + '|' + m) || 0), 0)).map(c => `<tr><td>${categoryIcon(c)} ${esc(c)}</td>${months.map(m => { const v = cell.get(c + '|' + m) || 0; return `<td class="num" style="background:rgba(40,100,79,${v ? (0.06 + 0.32 * v / peak).toFixed(2) : 0})" data-tip="${esc(c)} · ${fmtMonth(m, true)}: ${money(v)}">${v ? money(v, { compact: true }) : '–'}</td>`; }).join('')}<td class="num"><b>${money(months.reduce((s, m) => s + (cell.get(c + '|' + m) || 0), 0) / 6, { compact: true })}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No spending in the last 6 months.</p>';
   $('#view-categories').innerHTML = `<div class="grid">
+    ${card(`Essential vs lifestyle · ${esc(periodLabel())}`, natureSplit(list), { wide: true, action: '<small class="muted">Set per expense when editing</small>' })}
     ${card(`Spending by category · ${esc(periodLabel())}`, rankList(rows, { total, empty: 'No spending in this period. Pick a longer period above.' }), { wide: true, action: `<label class="check"><input type="checkbox" id="showEmpty" ${state.showEmptyCategories ? 'checked' : ''}> Show empty categories</label>` })}
+    ${card(`By type of place · ${esc(periodLabel())}`, rankList(placeRows(list, total), { total, empty: 'No spending in this period.' }), { wide: true, action: '<small class="muted">Wine shop, restaurant, quick commerce and more</small>' })}
     ${card('Category by month', heat, { wide: true, action: '<small class="muted">Darker = more spent · last 6 months</small>' })}
     ${card('Auto-categorise rules', `<p class="help">When a merchant name contains the text, the expense goes to that category. Rules apply to new imports; use “Apply to existing” for the ones you already have.</p>
       <form class="inline-form" id="ruleForm"><input name="match" placeholder="Merchant contains… e.g. swiggy" required><select name="category">${categoryNames().map(c => `<option>${esc(c)}</option>`).join('')}</select><button class="primary small">Add rule</button></form>
-      ${settings.rules.length ? `<ul class="plain">${settings.rules.map((r, i) => `<li><span>“${esc(r.match)}” → ${categoryIcon(r.category)} ${esc(r.category)}</span><button class="link-btn" data-del-rule="${i}">Remove</button></li>`).join('')}</ul><button class="secondary small" id="applyRules">Apply to existing transactions</button>` : '<p class="muted">No rules yet. You can also tick “Always put this merchant in this category” when editing an expense.</p>'}`)}
+      ${settings.rules.length ? `<ul class="plain">${settings.rules.map((r, i) => `<li><span>“${esc(r.match)}” → ${categoryIcon(r.category)} ${esc(r.category)}${r.place ? ` · ${placeIcon(r.place)} ${esc(r.place)}` : ''}</span><button class="link-btn" data-del-rule="${i}">Remove</button></li>`).join('')}</ul><button class="secondary small" id="applyRules">Apply to existing transactions</button>` : '<p class="muted">No rules yet. You can also tick “Always put this merchant in this category” when editing an expense.</p>'}`)}
     ${card('Your categories', `<p class="help">${BUILTIN_CATEGORIES.length} built-in categories. Add your own for anything else.</p>
       <form class="inline-form" id="catForm"><input name="name" placeholder="New category name" required maxlength="30"><button class="primary small">Add category</button></form>
       ${settings.customCategories.length ? `<ul class="plain">${settings.customCategories.map((c, i) => `<li><span>🏷️ ${esc(c)}</span><button class="link-btn" data-del-cat="${i}">Remove</button></li>`).join('')}</ul>` : ''}
+      <p class="row-actions"><button class="secondary small" id="recatOther">Re-check expenses in Other</button></p>
       <p class="chips wrap">${BUILTIN_CATEGORIES.map(c => `<span class="chip">${c[1]} ${esc(c[0])}</span>`).join('')}</p>`)}
   </div>`;
+}
+
+// Top places inside one category, e.g. "Quick commerce ₹3.2k · Supermarket ₹1.1k".
+function placeBreakdown(list) {
+  const g = groupSum(list, placeOf).filter(p => p.key !== 'Not identified').slice(0, 3);
+  return g.length > 1 || (g.length === 1 && g[0].total < sum(list)) ? ' · ' + g.map(p => `${p.key} ${money(p.total, { compact: true })}`).join(' · ') : '';
+}
+
+// ---------- Purchases ----------
+function renderPurchases() {
+  const range = currentRange(), list = data.filter(x => inRange(x, range)), total = sum(list);
+  const withItems = list.filter(x => x.items?.length), itemSpend = sum(withItems);
+  const lines = withItems.flatMap(x => x.items.map(i => ({ ...i, group: itemGroupIn(i.name, x), txn: x })));
+  const groups = new Map();
+  lines.forEach(i => { const g = groups.get(i.group) || { key: i.group, total: 0, count: 0 }; g.total += +i.price || 0; g.count += i.qty || 1; groups.set(i.group, g); });
+  const groupRows = [...groups.values()].sort((a, b) => b.total - a.total || b.count - a.count).map(g => ({ ...g, icon: itemGroupIcon(g.key), go: 'itemgroup:' + g.key }));
+  const byItem = new Map();
+  lines.forEach(i => { const k = itemKey(i.name); if (!k) return; const g = byItem.get(k) || { key: i.name, total: 0, count: 0, times: new Set(), group: i.group }; g.total += +i.price || 0; g.count += i.qty || 1; g.times.add(i.txn.id); byItem.set(k, g); });
+  const topItems = [...byItem.values()].sort((a, b) => b.times.size - a.times.size || b.total - a.total).slice(0, 12);
+  const pend = pendingOrders();
+  const itemTotal = lines.reduce((a, i) => a + (+i.price || 0), 0);
+  $('#view-purchases').innerHTML = `
+    <div class="kpis">
+      ${kpi('Spending with item details', money(itemSpend), total ? `${(itemSpend / total * 100).toFixed(0)}% of ${money(total)} · ${withItems.length} of ${list.length} expenses` : 'No spending in this period', 'hero')}
+      ${kpi('Items bought', lines.reduce((a, i) => a + (i.qty || 1), 0).toLocaleString('en-IN'), `${byItem.size} different items`)}
+      ${kpi('Top item type', groupRows[0] ? `${groupRows[0].icon} ${esc(groupRows[0].key)}` : '—', groupRows[0] ? `${money(groupRows[0].total)}${itemTotal ? ` · ${(groupRows[0].total / itemTotal * 100).toFixed(0)}% of items` : ''}` : 'Add items to expenses to see this', 'textual')}
+      ${kpi('Most bought item', topItems[0] ? esc(topItems[0].key) : '—', topItems[0] ? `${topItems[0].times.size} order${topItems[0].times.size === 1 ? '' : 's'} · ${money(topItems[0].total)}` : '', 'textual')}
+    </div>
+    <div class="grid">
+      ${card(`What you bought, by type · ${esc(periodLabel())}`, rankList(groupRows, { total: itemTotal, unit: 'item', empty: 'No items yet for this period. Connect Gmail with “Also read order emails” ticked, or edit an expense and list what you bought.' }), { wide: true })}
+      ${card('Most bought items', topItems.length ? `<div class="table-scroll"><table class="data-table"><thead><tr><th>Item</th><th>Type</th><th class="num">Times</th><th class="num">Quantity</th><th class="num">Spent</th></tr></thead><tbody>${topItems.map(i => `<tr data-go="${esc('q:' + i.key)}" tabindex="0" role="button"><td>${esc(i.key)}</td><td>${itemGroupIcon(i.group)} ${esc(i.group)}</td><td class="num">${i.times.size}</td><td class="num">${i.count}</td><td class="num">${i.total ? money(i.total) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Nothing yet.</p>', { wide: true })}
+      ${card('Orders waiting for a payment', pend.length ? `<p class="help">Order emails with no bank transaction of the same amount within 3 days, for example cash on delivery or a missing alert. Add one as an expense, or dismiss it if the payment is already here.</p><ul class="plain orders">${pend.slice(0, 20).map(o => `<li><span><b>${esc(o.vendor ? o.store + ' · ' + o.vendor : o.store)}</b> <small class="muted">· ${fmtDate(o.date, { day: 'numeric', month: 'short' })} · ${o.items.length} item${o.items.length === 1 ? '' : 's'}</small><br><small class="muted">${esc(o.items.slice(0, 4).map(i => i.name).join(', '))}${o.items.length > 4 ? '…' : ''}</small></span><span class="order-actions"><b>${money(o.total)}</b><button class="secondary small" data-add-order="${esc(o.id)}">Add as expense</button><button class="link-btn" data-dismiss-order="${esc(o.id)}">Dismiss</button></span></li>`).join('')}</ul>` : '<p class="empty">No unmatched orders. Every order email found so far is linked to a payment.</p>')}
+      ${card('How items get here', `<ul class="plain help-list"><li>📧 <span><b>Order emails:</b> Connect Gmail reads orders from Blinkit, Zepto, Swiggy and Instamart, Zomato, BigBasket, JioMart, Amazon, Flipkart and Myntra, and adds the items to the bank payment with the same amount.</span></li><li>✍️ <span><b>By hand:</b> open any expense and list what you bought, one per line, e.g. “Milk 1L x2 - 68”.</span></li><li>🔎 <span>Search finds item names on the Transactions screen, e.g. “beer” or “milk”.</span></li></ul>`)}
+      ${card('Recent purchases with items', withItems.length ? `<div class="transactions">${groupedRows([...withItems].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8))}</div>` : '<p class="empty">None in this period.</p>', { wide: true })}
+    </div>`;
 }
 
 // ---------- Insights ----------
@@ -239,7 +297,7 @@ function renderInsights() {
       ${kpi('Average transaction', list.length ? money(total / list.length, { round: true }) : '—', `${list.length} transactions · ${esc(periodLabel())}`)}
       ${kpi('Highest spending day', topDay ? money(topDay.total) : '—', topDay ? `${fmtDate(topDay.key, { weekday: 'short', day: 'numeric', month: 'short' })} · ${topDay.count} txns` : '')}
       ${kpi('No-spend days', list.length ? Math.max(0, days - spendDays) : '—', `of ${days} day${days === 1 ? '' : 's'}`)}
-      ${kpi('Most frequent merchant', freq ? esc(freq.key) : '—', freq ? `${freq.count} times · ${money(freq.total)}` : '')}
+      ${kpi('Most frequent merchant', freq ? esc(freq.key) : '—', freq ? `${freq.count} times · ${money(freq.total)}` : '', 'textual')}
     </div>
     <div class="grid">
       ${card('Monthly spending · last 12 months', barChart('in-months', monthItems, { avgLine: true, caption: 'Monthly spending, last 12 months' }), { wide: true, action: tableToggle('in-months') })}
@@ -296,7 +354,7 @@ function render() {
   $('#period').value = p.period;
   $('#customRange').classList.toggle('hidden', state.view === 'budgets' || p.period !== 'custom');
   $('#rangeFrom').value = p.custom.from || ''; $('#rangeTo').value = p.custom.to || '';
-  ({ overview: renderOverview, transactions: renderTransactions, categories: renderCategories, insights: renderInsights, budgets: renderBudgets })[state.view]();
+  ({ overview: renderOverview, transactions: renderTransactions, categories: renderCategories, purchases: renderPurchases, insights: renderInsights, budgets: renderBudgets })[state.view]();
   persistUI();
 }
 function fillSelect(sel, values, current) { sel.innerHTML = values.map(v => `<option ${v === current ? 'selected' : ''}>${esc(v)}</option>`).join(''); }
@@ -314,6 +372,9 @@ function go(target) {
   else if (kind === 'person') state.tx.person = val;
   else if (kind === 'tag') state.tx.tag = val;
   else if (kind === 'source') state.tx.source = val;
+  else if (kind === 'place') state.tx.place = val;
+  else if (kind === 'nature') state.tx.nature = val;
+  else if (kind === 'itemgroup') state.tx.itemGroup = val;
   else if (kind === 'day') Object.assign(state.tx, { period: 'custom', custom: { from: val, to: val } });
   else if (kind === 'month') { const [y, m] = val.split('-').map(Number); Object.assign(state.tx, { period: 'custom', custom: { from: val + '-01', to: dateKey(new Date(y, m, 0)) } }); }
   location.hash = '#transactions';
@@ -329,6 +390,8 @@ document.addEventListener('click', e => {
   const row = t.closest('.txn[data-id]'); if (row && !t.closest('.pick')) { openExpenseDialog(data.find(x => x.id === row.dataset.id)); return; }
   const pg = t.closest('[data-page]'); if (pg && !pg.disabled) { state.tx.page = +pg.dataset.page; render(); $('#view-transactions').scrollIntoView({ block: 'start' }); return; }
   const bm = t.closest('[data-bmonth]'); if (bm) { const [y, m] = state.budgetMonth.split('-').map(Number); state.budgetMonth = monthKey(new Date(y, m - 1 + +bm.dataset.bmonth, 1)); render(); return; }
+  if (t.dataset.addOrder) { addOrderAsExpense(t.dataset.addOrder); return; }
+  if (t.dataset.dismissOrder) { dismissOrder(t.dataset.dismissOrder); return; }
   if (t.dataset.delRule != null) { settings.rules.splice(+t.dataset.delRule, 1); saveSettings(); return; }
   if (t.dataset.delCat != null) { const name = settings.customCategories[+t.dataset.delCat], used = data.filter(x => x.category === name).length; if (used && !confirm(`${used} expense${used === 1 ? ' uses' : 's use'} “${name}”. Remove the category and move ${used === 1 ? 'it' : 'them'} to Other?`)) return; data.forEach(x => { if (x.category === name) x.category = 'Other'; }); settings.customCategories.splice(+t.dataset.delCat, 1); localStorage.setItem(KEY, JSON.stringify(data)); saveSettings(); return; }
   switch (t.id) {
@@ -342,6 +405,7 @@ document.addEventListener('click', e => {
       data = data.filter(x => !selected.has(x.id)); selected.clear(); save(); break;
     }
     case 'bulkTagBtn': { const tag = $('#bulkTag').value.trim(); if (!tag) break; data.forEach(x => { if (selected.has(x.id) && !x.tags.includes(tag)) x.tags.push(tag); }); save(); break; }
+    case 'recatOther': { const n = recategorizeOther(); save(); alert(n ? `Moved ${n} expense${n === 1 ? '' : 's'} out of Other.` : 'No expense in Other matched a category.'); break; }
     case 'applyRules': { const n = applyRulesToAll(); save(); alert(n ? `Moved ${n} expense${n === 1 ? '' : 's'} to the categories your rules give.` : 'All expenses already match your rules.'); break; }
     case 'suggestBudgets': {
       const [y, m] = state.budgetMonth.split('-').map(Number), last3 = monthsBack(3, new Date(y, m - 2, 1));
@@ -384,7 +448,7 @@ document.addEventListener('focusin', e => { const el = e.target.closest?.('[data
 document.addEventListener('focusout', () => tip.classList.add('hidden'));
 
 function exportCSV(list) {
-  const rows = [['Date', 'Merchant', 'Amount INR', 'Category', 'Payment method', 'Account', 'Paid by', 'Tags', 'Source', 'Note'], ...list.map(x => [x.date, x.merchant, x.amount, x.category, x.method || '', x.account || '', x.person || '', (x.tags || []).join('; '), x.source, x.note || ''])];
+  const rows = [['Date', 'Merchant', 'Amount INR', 'Category', 'Payment method', 'Account', 'Paid by', 'Tags', 'Source', 'Note', 'Type of place', 'Nature', 'Items'], ...list.map(x => [x.date, x.merchant, x.amount, x.category, x.method || '', x.account || '', x.person || '', (x.tags || []).join('; '), x.source, x.note || '', placeOf(x), natureOf(x), (x.items || []).map(i => i.name + (i.qty > 1 ? ' x' + i.qty : '') + (i.price ? ' ₹' + i.price : '')).join('; ')])];
   const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `hearth-expenses-${dateKey(new Date())}.csv`; a.click(); URL.revokeObjectURL(a.href);
 }
@@ -393,11 +457,14 @@ function exportCSV(list) {
 function openExpenseDialog(x) {
   const form = $('#cashForm'); form.reset();
   fillSelect($('#cashCategory'), categoryNames(), x?.category || 'Groceries'); fillSelect($('#cashMethod'), METHODS, x?.method || 'Cash');
+  const autoPlace = x ? detectPlace(x.merchant, x.category, x.method) : '';
+  $('#cashPlace').innerHTML = `<option value="">Automatic${autoPlace ? ` (${esc(autoPlace)})` : ''}</option>` + placeNames().map(p => `<option ${p === x?.place ? 'selected' : ''}>${esc(p)}</option>`).join('');
+  $('#cashNature').innerHTML = `<option value="">Automatic${x ? ` (${esc(CATEGORY_NATURE[x.category] || 'Other')})` : ', from category'}</option>` + NATURES.map(n => `<option ${n[0] === x?.nature ? 'selected' : ''}>${esc(n[0])}</option>`).join('');
   form.elements.id.value = x?.id || '';
   $('#cashEyebrow').textContent = x ? (x.source === 'email' ? 'EMAIL IMPORT' : 'MANUAL ENTRY') : 'MANUAL ENTRY';
   $('#cashTitle').textContent = x ? 'Edit expense' : 'Add an expense'; $('#cashSave').textContent = x ? 'Save changes' : 'Save expense';
   $('#deleteTxn').classList.toggle('hidden', !x);
-  if (x) { for (const k of ['merchant', 'amount', 'date', 'person', 'note', 'account']) form.elements[k].value = x[k] ?? ''; form.elements.tags.value = (x.tags || []).join(', '); }
+  if (x) { for (const k of ['merchant', 'amount', 'date', 'person', 'note', 'account']) form.elements[k].value = x[k] ?? ''; form.elements.tags.value = (x.tags || []).join(', '); form.elements.items.value = itemsText(x.items); }
   else { form.elements.date.value = dateKey(new Date()); form.elements.person.value = currentUserName(); }
   $('#cashDialog').showModal();
 }
@@ -407,10 +474,11 @@ $('#cashForm').elements.merchant.addEventListener('change', e => { const f = $('
 $('#cashForm').onsubmit = e => {
   e.preventDefault();
   const f = new FormData(e.target);
-  const fields = { merchant: f.get('merchant').trim(), amount: +f.get('amount'), date: f.get('date'), category: f.get('category'), method: f.get('method'), account: f.get('account').trim(), person: f.get('person') || 'You', note: f.get('note'), tags: f.get('tags').split(',').map(s => s.trim()).filter(Boolean) };
+  const fields = { merchant: f.get('merchant').trim(), amount: +f.get('amount'), date: f.get('date'), category: f.get('category'), method: f.get('method'), account: f.get('account').trim(), person: f.get('person') || 'You', note: f.get('note'), tags: f.get('tags').split(',').map(s => s.trim()).filter(Boolean), place: f.get('place') || undefined, nature: f.get('nature') || undefined, items: parseItems(f.get('items')) };
   const existing = f.get('id') && data.find(x => x.id === f.get('id'));
-  if (existing) Object.assign(existing, fields); else data.push({ id: crypto.randomUUID(), ...fields, source: 'cash' });
-  if (f.get('makeRule') && fields.merchant) { settings.rules = settings.rules.filter(r => r.match.toLowerCase() !== fields.merchant.toLowerCase()); settings.rules.unshift({ match: fields.merchant, category: fields.category }); localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+  if (existing) { if (existing.category !== fields.category) fields.categoryByHand = true; Object.assign(existing, fields); if (!fields.place) delete existing.place; if (!fields.nature) delete existing.nature; }
+  else data.push({ id: crypto.randomUUID(), ...fields, categoryByHand: true, source: 'cash' });
+  if (f.get('makeRule') && fields.merchant) { settings.rules = settings.rules.filter(r => r.match.toLowerCase() !== fields.merchant.toLowerCase()); settings.rules.unshift({ match: fields.merchant, category: fields.category, ...(fields.place ? { place: fields.place } : {}) }); localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); placeCache.clear(); }
   $('#cashDialog').close(); save();
 };
 $('#deleteTxn').onclick = () => {
@@ -459,11 +527,15 @@ $('#gmailConsent').onclick = () => {
   if (!window.google?.accounts?.oauth2) { alert('Google sign-in is still loading. Please try again.'); return; }
   google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: GMAIL_SCOPE, callback: async response => {
     if (response.error) { alert('Google permission was not granted: ' + response.error); return; }
-    $('#gmailDialog').close(); await importGmail(response.access_token, bank);
+    $('#gmailDialog').close();
+    let msg = await importGmail(response.access_token, bank);
+    if ($('#readOrders').checked) msg += '\n\n' + await importOrders(response.access_token);
+    alert(msg);
   } }).requestAccessToken({ prompt: 'consent' });
 };
 
 // ---------- Start ----------
 fillSelect($('#period'), [], ''); $('#period').innerHTML = PERIODS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+if (matchOrders()) localStorage.setItem(KEY, JSON.stringify(data));
 try { const user = JSON.parse(sessionStorage.getItem('hearth-google-login')); if (user) { showUser(user.name); enterApp(); } } catch {}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
