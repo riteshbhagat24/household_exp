@@ -178,20 +178,23 @@ const CATEGORY_PLACES = { Dining: 'Restaurant', Groceries: 'Kirana & general sto
 const OTHER_PLACES = [['ATM withdrawal', '🏧'], ['Paid to a person', '👤'], ['Not identified', '❔']];
 function placeNames() { return [...PLACE_TYPES.map(p => p[0]), ...OTHER_PLACES.map(p => p[0])]; }
 function placeIcon(name) { return (PLACE_TYPES.find(p => p[0] === name) || OTHER_PLACES.find(p => p[0] === name) || [0, '❔'])[1]; }
-function detectPlace(merchant, category, method) {
+// Personal UPI ids (Google Pay ok* handles, phone numbers) point to a person rather than a shop.
+function vpaLooksPersonal(vpa) { return /@ok(?:axis|hdfcbank|sbi|icici)$/i.test(vpa || '') || /^\d{10}@/.test(vpa || ''); }
+function detectPlace(merchant, category, method, vpa = '') {
   const rule = ruleFor(merchant);
   if (rule?.place) return rule.place;
-  const p = PLACE_TYPES.find(p => p[3].test(merchant || ''));
+  const name = `${merchant || ''} ${(vpa || '').split('@')[0].replace(/[._-]/g, ' ')}`;
+  const p = PLACE_TYPES.find(p => p[3].test(name));
   if (p) return p[0];
   if (method === 'ATM cash') return 'ATM withdrawal';
-  if (category === 'Transfers') return 'Paid to a person';
+  if (category === 'Transfers' || vpaLooksPersonal(vpa)) return 'Paid to a person';
   return CATEGORY_PLACES[category] || 'Not identified';
 }
 const placeCache = new Map();
 function placeOf(x) {
   if (x.place) return x.place;
-  const k = `${x.merchant}|${x.category}|${x.method}|${settings.rules.length}`;
-  if (!placeCache.has(k)) placeCache.set(k, detectPlace(x.merchant, x.category, x.method));
+  const k = `${x.merchant}|${x.category}|${x.method}|${x.vpa}|${settings.rules.length}`;
+  if (!placeCache.has(k)) placeCache.set(k, detectPlace(x.merchant, x.category, x.method, x.vpa));
   return placeCache.get(k);
 }
 

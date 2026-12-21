@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#152b25"><title>Hearth — Household expenses</title><link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" href="assets/hearth-icon.png"><link rel="apple-touch-icon" href="assets/hearth-icon-maskable-512.png"><link rel="stylesheet" href="style.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f2f2f7"><title>Hearth — Household expenses</title><link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" href="assets/hearth-icon.png"><link rel="apple-touch-icon" href="assets/hearth-icon-maskable-512.png"><link rel="stylesheet" href="style.css"></head>
 <body>
 <section id="loginGate" class="login-gate"><div class="login-card"><a class="brand" href="#">hearth<span>•</span></a><p class="eyebrow">HOUSEHOLD EXPENSES</p><h1>Welcome home.</h1><p>Sign in with Google to enter your household expense account. Gmail transaction access is a separate choice after sign-in.</p><div id="googleLoginButton"></div><p class="login-privacy">Signing in does not grant email access. You decide separately whether Hearth may read transaction emails.</p></div></section>
 
@@ -7,14 +7,14 @@
   <header class="topbar">
     <a class="brand" href="#overview">hearth<span>•</span></a>
     <nav class="nav" id="nav" aria-label="Sections">
-      <a href="#overview" data-view="overview"><span aria-hidden="true">◐</span>Overview</a>
-      <a href="#transactions" data-view="transactions"><span aria-hidden="true">≡</span>Transactions</a>
-      <a href="#categories" data-view="categories"><span aria-hidden="true">◫</span>Categories</a>
-      <a href="#purchases" data-view="purchases"><span aria-hidden="true">▦</span>Purchases</a>
-      <a href="#insights" data-view="insights"><span aria-hidden="true">↗</span>Insights</a>
-      <a href="#budgets" data-view="budgets"><span aria-hidden="true">◎</span>Budgets</a>
+      <a href="#overview" data-view="overview"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span>Overview</a>
+      <a href="#transactions" data-view="transactions"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></span>Transactions</a>
+      <a href="#categories" data-view="categories"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></span>Categories</a>
+      <a href="#purchases" data-view="purchases"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></span>Purchases</a>
+      <a href="#insights" data-view="insights"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Insights</a>
+      <a href="#budgets" data-view="budgets"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></span>Budgets</a>
     </nav>
-    <div class="household"><span class="avatar">H</span><span class="who"><b>Home account</b><small>Household finances</small></span></div>
+    <button class="household" id="accountBtn" aria-label="Account and sign out"><span class="avatar">H</span><span class="who"><b>Home account</b><small>Account · Sign out</small></span></button>
   </header>
 
   <main>
@@ -23,7 +23,7 @@
       <div class="page-tools">
         <label class="period">Period<select id="period"></select></label>
         <span id="customRange" class="custom-range hidden"><label>From<input type="date" id="rangeFrom"></label><label>To<input type="date" id="rangeTo"></label></span>
-        <div class="actions"><button class="secondary" id="gmailBtn">Connect Gmail</button><button class="secondary" id="importBtn">✉ Paste email</button><button class="primary" id="cashBtn">＋ Add expense</button></div>
+        <div class="actions"><button class="secondary" id="gmailBtn">Connect Gmail</button><button class="secondary" id="importBtn">Paste SMS or email</button><button class="primary" id="cashBtn">＋ Add expense</button></div>
       </div>
     </section>
 
@@ -34,13 +34,13 @@
     <section id="view-insights" class="view hidden"></section>
     <section id="view-budgets" class="view hidden"></section>
 
-    <div class="privacy"><span>▣</span><span><b>Your data stays yours.</b> Expenses are stored on this device. Gmail read access is requested only when you choose Connect Gmail.</span></div>
+    <div class="privacy"><span aria-hidden="true">🔒</span><span><b>Your data stays yours.</b> Expenses are stored on this device. Gmail read access is requested only when you choose Connect Gmail.</span></div>
     <footer class="legal-links"><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></footer>
   </main>
   <div id="tooltip" class="tooltip hidden" role="status"></div>
 </div>
 
-<dialog id="gmailDialog"><form method="dialog"><button class="close" aria-label="Close">×</button><p class="eyebrow">GMAIL CONNECTION</p><h2>Connect your Gmail?</h2><p class="help">Choose the bank whose transaction alerts you want to import, or All my banks. Hearth searches Gmail for recent emails that mention that bank and reads them to find debits.</p><label>Bank<select id="bankSelect"><option value="">Choose a bank</option><option>All my banks</option><option>State Bank of India</option><option>HDFC Bank</option><option>ICICI Bank</option><option>Axis Bank</option><option>Kotak Mahindra Bank</option><option>Punjab National Bank</option><option>Bank of Baroda</option><option>Canara Bank</option><option>Union Bank of India</option><option>IDFC FIRST Bank</option><option>Yes Bank</option><option>IndusInd Bank</option><option>American Express</option><option>Other (enter below)</option></select></label><label id="customBankWrap" class="hidden">Bank name<input id="customBank" placeholder="Name appearing in email subject"></label><label class="check"><input type="checkbox" id="readOrders" checked> Also read order emails (Blinkit, Zepto, Swiggy, Zomato, BigBasket, JioMart, Amazon, Flipkart, Myntra) to see what you bought</label><button class="primary full" id="gmailConsent" type="button">Continue to Google permission</button></form></dialog>
+<dialog id="gmailDialog"><form method="dialog"><button class="close" aria-label="Close">×</button><p class="eyebrow">GMAIL CONNECTION</p><h2>Connect your Gmail?</h2><p class="help">Choose the bank whose transaction alerts you want to import, or All my banks. Hearth searches Gmail for emails that mention that bank and reads them to find debits. Each alert is kept with its expense so you can read it later.</p><label>Bank<select id="bankSelect"><option value="">Choose a bank</option><option>All my banks</option><option>State Bank of India</option><option>HDFC Bank</option><option>ICICI Bank</option><option>Axis Bank</option><option>Kotak Mahindra Bank</option><option>Punjab National Bank</option><option>Bank of Baroda</option><option>Canara Bank</option><option>Union Bank of India</option><option>IDFC FIRST Bank</option><option>Yes Bank</option><option>IndusInd Bank</option><option>American Express</option><option>Other (enter below)</option></select></label><label>How far back<select id="gmailDays"><option value="30">Last 30 days</option><option value="90">Last 3 months</option><option value="180" selected>Last 6 months</option><option value="365">Last 12 months</option></select></label><label id="customBankWrap" class="hidden">Bank name<input id="customBank" placeholder="Name appearing in email subject"></label><label class="check"><input type="checkbox" id="readOrders" checked> Also read order emails (Blinkit, Zepto, Swiggy, Zomato, BigBasket, JioMart, Amazon, Flipkart, Myntra) to see what you bought</label><button class="primary full" id="gmailConsent" type="button">Continue to Google permission</button></form></dialog>
 
 <dialog id="cashDialog"><form method="dialog" id="cashForm"><button class="close" aria-label="Close">×</button><input type="hidden" name="id"><p class="eyebrow" id="cashEyebrow">MANUAL ENTRY</p><h2 id="cashTitle">Add an expense</h2>
   <label>What was it?<input required name="merchant" placeholder="e.g. Vegetables, cab ride"></label>
@@ -51,9 +51,15 @@
   <div class="row"><label>Paid by<input name="person" placeholder="Name" value="You"></label><label>Account <span class="muted">(optional)</span><input name="account" placeholder="e.g. HDFC ••1234"></label></div>
   <label>Tags <span class="muted">(comma separated, e.g. Goa trip, Diwali)</span><input name="tags" placeholder="Add tags"></label>
   <label>Note <span class="muted">(optional)</span><input name="note" placeholder="Add a little detail"></label>
+  <details id="msgBox" class="msg-box hidden"><summary>Original message</summary><pre id="msgText"></pre></details>
   <label class="check"><input type="checkbox" name="makeRule"> Always use this category and type of place for this merchant</label>
   <button class="primary full" id="cashSave">Save expense</button><button class="secondary danger full hidden" id="deleteTxn" type="button">Delete this expense</button></form></dialog>
 
-<dialog id="importDialog"><form method="dialog" id="importForm"><button class="close" aria-label="Close">×</button><p class="eyebrow">EMAIL IMPORT</p><h2>Capture a transaction</h2><p class="help">Paste the text of a transaction email or drop in an <b>.eml</b> file. Hearth detects common amount, merchant, and date formats. Nothing is sent anywhere.</p><label>Transaction email<textarea name="email" rows="7" placeholder="Paste transaction email text here…"></textarea></label><label class="file">Choose .eml file<input type="file" id="emlFile" accept=".eml,message/rfc822"></label><div id="detected" class="detected"></div><button class="primary full" id="parseBtn" type="button">Find transaction details</button></form></dialog>
+<dialog id="importDialog"><form method="dialog" id="importForm"><button class="close" aria-label="Close">×</button><p class="eyebrow">ADD FROM A MESSAGE</p><h2>Paste a bank SMS or email</h2><p class="help">Copy the debit SMS or alert email from your bank and paste it here. Hearth finds the amount, date, shop and card, and keeps the message with the expense. Nothing is sent anywhere.</p><label>Message<textarea name="email" rows="6" placeholder="e.g. Rs 340.00 debited from A/c XX1234 on 18-12-26 to VPA blinkit.payu@hdfcbank…"></textarea></label><div class="btn-row"><button class="secondary" id="clipBtn" type="button">Paste from clipboard</button><label class="file">Choose .eml file<input type="file" id="emlFile" accept=".eml,message/rfc822"></label></div><div id="detected" class="detected"></div><button class="primary full" id="parseBtn" type="button">Read message</button>
+<details class="howto"><summary>Add bank SMS automatically on iPhone</summary><p class="help">iPhone doesn't let any app read your SMS, but the Shortcuts app can pass each bank SMS to Hearth for you:</p><ol><li>Open <b>Shortcuts</b> › <b>Automation</b> › <b>＋</b> › <b>Message</b>.</li><li>Set <b>Message Contains</b> to <b>debited</b> (add your bank's sender if you like), choose <b>Run Immediately</b>, then <b>Next</b> › <b>New Blank Automation</b>.</li><li>Add <b>URL Encode</b> and set its input to <b>Shortcut Input</b> › <b>Message</b>.</li><li>Add <b>Open URLs</b> with <code>https://household-expense-black.vercel.app/#sms=</code> followed by the <b>URL Encoded Text</b> variable.</li></ol><p class="help">Each debit SMS then opens Hearth with the expense filled in, ready to save. It opens in Safari, which keeps its own copy of your data apart from the Home Screen app, so use Hearth in Safari if you use this. With the Home Screen app instead, make the automation <b>Copy to Clipboard</b> and tap <b>Paste from clipboard</b> here.</p></details></form></dialog>
+
+<dialog id="noticeDialog" class="sheet"><form method="dialog"><h2 id="noticeTitle">Hearth</h2><p id="noticeText" class="notice-text"></p><button class="primary full">OK</button></form></dialog>
+
+<dialog id="accountDialog" class="sheet"><form method="dialog"><button class="close" aria-label="Close">×</button><div class="acct-head"><span class="avatar big" id="acctAvatar">H</span><div><h2 id="acctName">Home</h2><p class="muted" id="acctEmail"></p></div></div><p class="help" id="acctCount"></p><p class="help">Signing out locks Hearth on this device. Your expenses stay here for next time you sign in.</p><button class="primary full" id="signOutBtn" type="button">Sign out</button><button class="secondary danger full" id="wipeBtn" type="button">Sign out and remove data from this device</button></form></dialog>
 
 <script src="core.js"></script><script src="gmail.js"></script><script src="orders.js"></script><script src="ui.js"></script></body></html>

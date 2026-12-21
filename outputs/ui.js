@@ -105,11 +105,13 @@ function trendItems(list, range) {
 }
 
 let resizeTimer; window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (!$('#appShell').classList.contains('hidden')) render(); }, 150); });
+// In-app notice sheet instead of the browser's alert box.
+function notify(text, title = 'Hearth') { $('#noticeTitle').textContent = title; $('#noticeText').textContent = text; $('#noticeDialog').showModal(); }
 function kpi(label, value, sub = '', cls = '') { return `<article class="kpi ${cls}"><p>${label}</p><h3>${value}</h3><small>${sub}</small></article>`; }
 function change(cur, prev) {
   if (!prev) return '<span class="delta">No earlier data to compare</span>';
   const pct = (cur - prev) / prev * 100, up = pct > 0;
-  return `<span class="delta ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(pct).toFixed(0)}% ${up ? 'more' : 'less'} than previous period (${money(prev)})</span>`;
+  return `<span class="delta ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(pct).toFixed(0)}% ${up ? 'more' : 'less'} than the previous period</span><small>Previous period: ${money(prev)}</small>`;
 }
 function itemsPreview(items) {
   if (!items?.length) return '';
@@ -119,7 +121,7 @@ function itemsPreview(items) {
 function txnRow(x, { selectable } = {}) {
   const place = placeOf(x);
   const meta = [esc(x.category), place !== 'Not identified' ? esc(place) : '', x.orderStore ? esc(x.orderStore) : '', esc(x.method || ''), x.account ? esc(x.account) : '', esc(x.person || 'You'), x.note ? esc(x.note) : ''].filter(Boolean).join(' · ');
-  return `<div class="txn" data-id="${esc(x.id)}" role="button" tabindex="0" aria-label="Edit ${esc(x.merchant)}">${selectable ? `<input type="checkbox" class="pick" data-pick="${esc(x.id)}" ${selected.has(x.id) ? 'checked' : ''} aria-label="Select ${esc(x.merchant)}">` : ''}<div class="merchant-icon">${categoryIcon(x.category)}</div><div class="txn-main"><b>${esc(x.merchant)}</b><small>${meta}</small>${itemsPreview(x.items)}${x.tags?.length ? `<span class="chips">${x.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</span>` : ''}</div><span class="source">${({ email: 'EMAIL', order: 'ORDER' })[x.source] || 'CASH'}</span><div class="amount">−${money(x.amount)}</div></div>`;
+  return `<div class="txn" data-id="${esc(x.id)}" role="button" tabindex="0" aria-label="Edit ${esc(x.merchant)}">${selectable ? `<input type="checkbox" class="pick" data-pick="${esc(x.id)}" ${selected.has(x.id) ? 'checked' : ''} aria-label="Select ${esc(x.merchant)}">` : ''}<div class="merchant-icon">${categoryIcon(x.category)}</div><div class="txn-main"><b>${esc(x.merchant)}</b><small>${meta}</small>${itemsPreview(x.items)}${x.tags?.length ? `<span class="chips">${x.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</span>` : ''}</div><span class="source">${({ email: 'EMAIL', order: 'ORDER', sms: 'SMS' })[x.source] || 'CASH'}</span><div class="amount">−${money(x.amount)}</div></div>`;
 }
 function groupedRows(list, opts) {
   let html = '', last = '';
@@ -138,7 +140,9 @@ function renderOverview() {
   const budgetKpi = thisMonth && settings.monthlyBudget
     ? kpi('Budget left', money(Math.max(0, settings.monthlyBudget - total)), `${(total / settings.monthlyBudget * 100).toFixed(0)}% of ${money(settings.monthlyBudget)} used`, total > settings.monthlyBudget ? 'warn' : '')
     : kpi('Top category', cats[0] ? `${categoryIcon(cats[0].key)} ${esc(cats[0].key)}` : '—', cats[0] ? `${money(cats[0].total)} · ${(cats[0].total / total * 100).toFixed(0)}%` : 'No spending yet');
+  const unsorted = list.filter(x => placeOf(x) === 'Not identified').length;
   $('#view-overview').innerHTML = `
+    ${unsorted ? `<a class="banner" href="#categories"><span class="banner-icon">📍</span><span><b>${unsorted} expense${unsorted === 1 ? '' : 's'} ${unsorted === 1 ? "doesn't" : "don't"} say where ${unsorted === 1 ? 'it was' : 'they were'} spent</b><small>Tell Hearth once per shop and it remembers.</small></span><span class="banner-go">Sort now ›</span></a>` : ''}
     <div class="kpis">
       ${kpi(`Spent · ${esc(periodLabel())}`, money(total), prevR ? change(total, prev) : `${list.length} transactions`, 'hero')}
       ${kpi('Transactions', list.length.toLocaleString('en-IN'), list.length ? `Average ${money(total / list.length, { round: true })} each` : '')}
@@ -168,7 +172,7 @@ function filteredTransactions() {
     && (f.place === 'all' || placeOf(x) === f.place) && (f.nature === 'all' || natureOf(x) === f.nature)
     && (f.itemGroup === 'all' || (x.items || []).some(i => itemGroupIn(i.name, x) === f.itemGroup))
     && (f.min === '' || x.amount >= +f.min) && (f.max === '' || x.amount <= +f.max)
-    && (!q || [x.merchant, x.note, x.category, placeOf(x), x.orderStore, x.account, x.person, ...(x.tags || []), ...(x.items || []).map(i => i.name)].join(' ').toLowerCase().includes(q)));
+    && (!q || [x.merchant, x.note, x.category, placeOf(x), x.orderStore, x.message, x.vpa, x.account, x.person, ...(x.tags || []), ...(x.items || []).map(i => i.name)].join(' ').toLowerCase().includes(q)));
   const sorters = { 'date-desc': (a, b) => b.date.localeCompare(a.date) || b.amount - a.amount, 'date-asc': (a, b) => a.date.localeCompare(b.date), 'amount-desc': (a, b) => b.amount - a.amount, 'amount-asc': (a, b) => a.amount - b.amount, 'merchant': (a, b) => a.merchant.localeCompare(b.merchant) };
   return list.sort(sorters[f.sort] || sorters['date-desc']);
 }
@@ -192,7 +196,7 @@ function renderTransactions() {
       <select data-f="place" aria-label="Type of place">${options(placeNames(), f.place, 'All types of place')}</select>
       <select data-f="nature" aria-label="Nature of expense">${options(NATURES.map(n => n[0]), f.nature, 'Essential and lifestyle')}</select>
       <select data-f="itemGroup" aria-label="Items bought">${options(itemGroupNames(), f.itemGroup, 'All items')}</select>
-      <select data-f="source" aria-label="Source"><option value="all">All sources</option><option value="email" ${f.source === 'email' ? 'selected' : ''}>Email imports</option><option value="cash" ${f.source === 'cash' ? 'selected' : ''}>Added by hand</option><option value="order" ${f.source === 'order' ? 'selected' : ''}>From order emails</option></select>
+      <select data-f="source" aria-label="Source"><option value="all">All sources</option><option value="email" ${f.source === 'email' ? 'selected' : ''}>Email imports</option><option value="cash" ${f.source === 'cash' ? 'selected' : ''}>Added by hand</option><option value="order" ${f.source === 'order' ? 'selected' : ''}>From order emails</option><option value="sms" ${f.source === 'sms' ? 'selected' : ''}>From SMS</option></select>
       <select data-f="method" aria-label="Payment method">${options(METHODS, f.method, 'All payment methods')}</select>
       <select data-f="account" aria-label="Account">${options(uniq(x => x.account || x.bank), f.account, 'All accounts')}</select>
       <select data-f="person" aria-label="Paid by">${options(uniq(x => x.person || 'You'), f.person, 'Everyone')}</select>
@@ -228,6 +232,7 @@ function renderCategories() {
   const peak = Math.max(1, ...cell.values());
   const heat = activeCats.length ? `<div class="table-scroll"><table class="heat"><thead><tr><th>Category</th>${months.map(m => `<th class="num">${fmtMonth(m)}</th>`).join('')}<th class="num">6-month avg</th></tr></thead><tbody>${activeCats.sort((a, b) => months.reduce((s, m) => s + (cell.get(b + '|' + m) || 0), 0) - months.reduce((s, m) => s + (cell.get(a + '|' + m) || 0), 0)).map(c => `<tr><td>${categoryIcon(c)} ${esc(c)}</td>${months.map(m => { const v = cell.get(c + '|' + m) || 0; return `<td class="num" style="background:rgba(40,100,79,${v ? (0.06 + 0.32 * v / peak).toFixed(2) : 0})" data-tip="${esc(c)} · ${fmtMonth(m, true)}: ${money(v)}">${v ? money(v, { compact: true }) : '–'}</td>`; }).join('')}<td class="num"><b>${money(months.reduce((s, m) => s + (cell.get(c + '|' + m) || 0), 0) / 6, { compact: true })}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No spending in the last 6 months.</p>';
   $('#view-categories').innerHTML = `<div class="grid">
+    ${sortCard()}
     ${card(`Essential vs lifestyle · ${esc(periodLabel())}`, natureSplit(list), { wide: true, action: '<small class="muted">Set per expense when editing</small>' })}
     ${card(`Spending by category · ${esc(periodLabel())}`, rankList(rows, { total, empty: 'No spending in this period. Pick a longer period above.' }), { wide: true, action: `<label class="check"><input type="checkbox" id="showEmpty" ${state.showEmptyCategories ? 'checked' : ''}> Show empty categories</label>` })}
     ${card(`By type of place · ${esc(periodLabel())}`, rankList(placeRows(list, total), { total, empty: 'No spending in this period.' }), { wide: true, action: '<small class="muted">Wine shop, restaurant, quick commerce and more</small>' })}
@@ -241,6 +246,25 @@ function renderCategories() {
       <p class="row-actions"><button class="secondary small" id="recatOther">Re-check expenses in Other</button></p>
       <p class="chips wrap">${BUILTIN_CATEGORIES.map(c => `<span class="chip">${c[1]} ${esc(c[0])}</span>`).join('')}</p>`)}
   </div>`;
+}
+
+// Shops whose type of place is unknown, grouped by name: one choice sorts every past and future payment there.
+function sortCard() {
+  const unknown = data.filter(x => placeOf(x) === 'Not identified');
+  if (!unknown.length) return '';
+  const named = groupSum(unknown.filter(x => x.merchant !== 'Unnamed payee'), x => x.merchant).slice(0, 15);
+  const unnamed = unknown.filter(x => x.merchant === 'Unnamed payee').length;
+  const opts = `<option value="">Choose…</option>${PLACE_TYPES.map(p => `<option>${esc(p[0])}</option>`).join('')}<option>Paid to a person</option>`;
+  return card('Where was this spent?', `<p class="help">${unknown.length} expense${unknown.length === 1 ? '' : 's'} ${unknown.length === 1 ? "doesn't" : "don't"} name a known kind of place. Pick one per shop: Hearth remembers it for every past and future payment there.</p>
+    <ul class="sort-list">${named.map(g => { const last = unknown.filter(x => x.merchant === g.key).sort((a, b) => b.date.localeCompare(a.date))[0]; return `<li><span class="sort-main"><b>${esc(g.key)}</b><small>${g.count} payment${g.count === 1 ? '' : 's'} · ${money(g.total)}${last.vpa ? ' · ' + esc(last.vpa) : ''}</small>${last.message ? `<small class="sort-msg">${esc(last.message.split('\n\n').pop().slice(0, 140))}</small>` : ''}</span><select data-sort-place="${esc(g.key)}" aria-label="Type of place for ${esc(g.key)}">${opts}</select></li>`; }).join('')}</ul>
+    ${unnamed ? `<p class="help">${unnamed} payment${unnamed === 1 ? ' went' : 's went'} to shop QR codes with no name. <button class="link-btn" data-go="q:Unnamed payee">Open them</button> and set the place on each, using the original message.</p>` : ''}`, { wide: true, cls: 'attention' });
+}
+function sortPlace(merchant, place) {
+  const category = placeCategory(place);
+  settings.rules = settings.rules.filter(r => r.match.toLowerCase() !== merchant.toLowerCase());
+  settings.rules.unshift({ match: merchant, category: category || categorize(merchant), place });
+  data.forEach(x => { if (x.merchant === merchant) { x.place = place; if (category && !x.categoryByHand) x.category = category; } });
+  placeCache.clear(); localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); save();
 }
 
 // Top places inside one category, e.g. "Quick commerce ₹3.2k · Supermarket ₹1.1k".
@@ -379,7 +403,17 @@ function go(target) {
   else if (kind === 'month') { const [y, m] = val.split('-').map(Number); Object.assign(state.tx, { period: 'custom', custom: { from: val + '-01', to: dateKey(new Date(y, m, 0)) } }); }
   location.hash = '#transactions';
 }
-function routeFromHash() { state.view = (location.hash.slice(1) || 'overview').split('?')[0]; render(); window.scrollTo({ top: 0 }); }
+function routeFromHash() {
+  // The iPhone Shortcut opens Hearth at #sms=<message>. The fragment never reaches the server; it is cleared at once.
+  if (location.hash.startsWith('#sms=')) {
+    const text = decodeURIComponent(location.hash.slice(5).replace(/\+/g, ' '));
+    history.replaceState(null, '', location.pathname + '#transactions');
+    state.view = 'transactions'; render();
+    if (!messageToExpense(text, 'sms')) notify('Hearth could not find an amount in that message.', 'Message not added');
+    return;
+  }
+  state.view = (location.hash.slice(1) || 'overview').split('?')[0]; render(); window.scrollTo({ top: 0 });
+}
 window.addEventListener('hashchange', routeFromHash);
 
 document.addEventListener('click', e => {
@@ -405,8 +439,8 @@ document.addEventListener('click', e => {
       data = data.filter(x => !selected.has(x.id)); selected.clear(); save(); break;
     }
     case 'bulkTagBtn': { const tag = $('#bulkTag').value.trim(); if (!tag) break; data.forEach(x => { if (selected.has(x.id) && !x.tags.includes(tag)) x.tags.push(tag); }); save(); break; }
-    case 'recatOther': { const n = recategorizeOther(); save(); alert(n ? `Moved ${n} expense${n === 1 ? '' : 's'} out of Other.` : 'No expense in Other matched a category.'); break; }
-    case 'applyRules': { const n = applyRulesToAll(); save(); alert(n ? `Moved ${n} expense${n === 1 ? '' : 's'} to the categories your rules give.` : 'All expenses already match your rules.'); break; }
+    case 'recatOther': { const n = recategorizeOther(); save(); notify(n ? `Moved ${n} expense${n === 1 ? '' : 's'} out of Other.` : 'No expense in Other matched a category.'); break; }
+    case 'applyRules': { const n = applyRulesToAll(); save(); notify(n ? `Moved ${n} expense${n === 1 ? '' : 's'} to the categories your rules give.` : 'All expenses already match your rules.'); break; }
     case 'suggestBudgets': {
       const [y, m] = state.budgetMonth.split('-').map(Number), last3 = monthsBack(3, new Date(y, m - 2, 1));
       categoryNames().forEach(c => { if (settings.budgets[c]) return; const avg = last3.reduce((a, k) => a + sum(data.filter(x => x.date.startsWith(k) && x.category === c)), 0) / 3; if (avg > 0) settings.budgets[c] = Math.ceil(avg / 100) * 100; });
@@ -421,6 +455,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.f) { state.tx[t.dataset.f] = t.value; state.tx.page = 1; render(); return; }
+  if (t.dataset.sortPlace && t.value) { sortPlace(t.dataset.sortPlace, t.value); return; }
   if (t.dataset.budget) { const v = Math.max(0, +t.value || 0); if (v) settings.budgets[t.dataset.budget] = v; else delete settings.budgets[t.dataset.budget]; saveSettings(); return; }
   if (t.id === 'pageSize') { state.tx.pageSize = +t.value; state.tx.page = 1; render(); }
   if (t.id === 'pickPage') { $$('#txList .pick').forEach(c => t.checked ? selected.add(c.dataset.pick) : selected.delete(c.dataset.pick)); render(); }
@@ -436,7 +471,7 @@ document.addEventListener('input', e => {
 document.addEventListener('submit', e => {
   const f = e.target;
   if (f.id === 'ruleForm') { e.preventDefault(); const match = f.match.value.trim(); if (!match) return; settings.rules = settings.rules.filter(r => r.match.toLowerCase() !== match.toLowerCase()); settings.rules.unshift({ match, category: f.category.value }); saveSettings(); }
-  if (f.id === 'catForm') { e.preventDefault(); const name = f.name.value.trim(); if (!name || categoryNames().some(c => c.toLowerCase() === name.toLowerCase())) { alert('That category already exists.'); return; } settings.customCategories.push(name); saveSettings(); }
+  if (f.id === 'catForm') { e.preventDefault(); const name = f.name.value.trim(); if (!name || categoryNames().some(c => c.toLowerCase() === name.toLowerCase())) { notify('That category already exists.'); return; } settings.customCategories.push(name); saveSettings(); }
   if (f.id === 'totalBudgetForm') { e.preventDefault(); settings.monthlyBudget = Math.max(0, +f.total.value || 0); saveSettings(); }
 });
 
@@ -448,7 +483,7 @@ document.addEventListener('focusin', e => { const el = e.target.closest?.('[data
 document.addEventListener('focusout', () => tip.classList.add('hidden'));
 
 function exportCSV(list) {
-  const rows = [['Date', 'Merchant', 'Amount INR', 'Category', 'Payment method', 'Account', 'Paid by', 'Tags', 'Source', 'Note', 'Type of place', 'Nature', 'Items'], ...list.map(x => [x.date, x.merchant, x.amount, x.category, x.method || '', x.account || '', x.person || '', (x.tags || []).join('; '), x.source, x.note || '', placeOf(x), natureOf(x), (x.items || []).map(i => i.name + (i.qty > 1 ? ' x' + i.qty : '') + (i.price ? ' ₹' + i.price : '')).join('; ')])];
+  const rows = [['Date', 'Merchant', 'Amount INR', 'Category', 'Payment method', 'Account', 'Paid by', 'Tags', 'Source', 'Note', 'Type of place', 'Nature', 'Items', 'Original message'], ...list.map(x => [x.date, x.merchant, x.amount, x.category, x.method || '', x.account || '', x.person || '', (x.tags || []).join('; '), x.source, x.note || '', placeOf(x), natureOf(x), (x.items || []).map(i => i.name + (i.qty > 1 ? ' x' + i.qty : '') + (i.price ? ' ₹' + i.price : '')).join('; '), x.message || ''])];
   const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `hearth-expenses-${dateKey(new Date())}.csv`; a.click(); URL.revokeObjectURL(a.href);
 }
@@ -464,10 +499,13 @@ function openExpenseDialog(x) {
   $('#cashEyebrow').textContent = x ? (x.source === 'email' ? 'EMAIL IMPORT' : 'MANUAL ENTRY') : 'MANUAL ENTRY';
   $('#cashTitle').textContent = x ? 'Edit expense' : 'Add an expense'; $('#cashSave').textContent = x ? 'Save changes' : 'Save expense';
   $('#deleteTxn').classList.toggle('hidden', !x);
+  form.dataset.extra = '';
+  showMessage(x?.message);
   if (x) { for (const k of ['merchant', 'amount', 'date', 'person', 'note', 'account']) form.elements[k].value = x[k] ?? ''; form.elements.tags.value = (x.tags || []).join(', '); form.elements.items.value = itemsText(x.items); }
   else { form.elements.date.value = dateKey(new Date()); form.elements.person.value = currentUserName(); }
   $('#cashDialog').showModal();
 }
+function showMessage(text) { $('#msgBox').classList.toggle('hidden', !text); $('#msgText').textContent = text || ''; $('#msgBox').open = false; }
 $('#cashBtn').onclick = () => openExpenseDialog();
 // Picking a category for a new expense from its name, until the user chooses one themselves.
 $('#cashForm').elements.merchant.addEventListener('change', e => { const f = $('#cashForm'); if (!f.elements.id.value) { const c = categorize(e.target.value); if (c !== 'Other') f.elements.category.value = c; } });
@@ -477,7 +515,7 @@ $('#cashForm').onsubmit = e => {
   const fields = { merchant: f.get('merchant').trim(), amount: +f.get('amount'), date: f.get('date'), category: f.get('category'), method: f.get('method'), account: f.get('account').trim(), person: f.get('person') || 'You', note: f.get('note'), tags: f.get('tags').split(',').map(s => s.trim()).filter(Boolean), place: f.get('place') || undefined, nature: f.get('nature') || undefined, items: parseItems(f.get('items')) };
   const existing = f.get('id') && data.find(x => x.id === f.get('id'));
   if (existing) { if (existing.category !== fields.category) fields.categoryByHand = true; Object.assign(existing, fields); if (!fields.place) delete existing.place; if (!fields.nature) delete existing.nature; }
-  else data.push({ id: crypto.randomUUID(), ...fields, categoryByHand: true, source: 'cash' });
+  else { const extra = JSON.parse(e.target.dataset.extra || '{}'); data.push({ id: crypto.randomUUID(), ...fields, categoryByHand: true, source: 'cash', ...extra }); }
   if (f.get('makeRule') && fields.merchant) { settings.rules = settings.rules.filter(r => r.match.toLowerCase() !== fields.merchant.toLowerCase()); settings.rules.unshift({ match: fields.merchant, category: fields.category, ...(fields.place ? { place: fields.place } : {}) }); localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); placeCache.clear(); }
   $('#cashDialog').close(); save();
 };
@@ -492,24 +530,55 @@ $('#deleteTxn').onclick = () => {
 // ---------- Paste an email ----------
 $('#importBtn').onclick = () => { $('#importForm').reset(); $('#detected').innerHTML = ''; $('#importDialog').showModal(); };
 $('#emlFile').onchange = async e => { if (e.target.files[0]) $('#importForm [name=email]').value = await e.target.files[0].text(); };
-$('#parseBtn').onclick = () => {
-  const t = $('#importForm [name=email]').value; if (!t.trim()) { alert('Paste an email or choose an .eml file first.'); return; }
-  const amount = findAmount(t); if (!amount) { $('#detected').textContent = 'Could not find an amount. Check the email text.'; return; }
-  const merchant = cleanMerchant((t.match(/(?:at|to|merchant|purchase\s+at)\s+([A-Z][\w &'.,-]{2,35})/i) || [])[1]) || 'Email transaction';
-  $('#importDialog').close();
+// A pasted bank SMS or email (or one sent in by the iPhone Shortcut) opens the expense form filled in, to check and save.
+function messageToExpense(t, source) {
+  const amount = findAmount(t); if (!amount) return false;
+  const vpa = findVpa(t), merchant = extractMerchant('', t, '') || 'Unnamed payee', method = detectMethod(t);
   openExpenseDialog();
   const f = $('#cashForm');
-  Object.assign(f.elements.merchant, { value: merchant }); f.elements.amount.value = amount; f.elements.date.value = parseEmailDate(t) || dateKey(new Date());
-  f.elements.category.value = categorize(merchant, t); f.elements.method.value = detectMethod(t) === 'Other' ? 'Cash' : detectMethod(t);
-  $('#cashEyebrow').textContent = 'FROM PASTED EMAIL · CHECK AND SAVE';
+  f.elements.merchant.value = merchant; f.elements.amount.value = amount; f.elements.date.value = parseEmailDate(t) || dateKey(new Date());
+  f.elements.category.value = categorize(merchant, t); f.elements.method.value = method === 'Other' ? 'UPI' : method;
+  f.elements.account.value = detectAccount(t, detectBank(t, ALL_BANKS) === 'Bank' ? '' : detectBank(t, ALL_BANKS)).trim();
+  f.dataset.extra = JSON.stringify({ source, vpa, message: t.trim().slice(0, 1200) });
+  showMessage(t.trim());
+  $('#cashEyebrow').textContent = (source === 'sms' ? 'FROM SMS' : 'FROM PASTED MESSAGE') + ' · CHECK AND SAVE';
+  return true;
+}
+$('#parseBtn').onclick = () => {
+  const t = $('#importForm [name=email]').value; if (!t.trim()) { $('#detected').textContent = 'Paste a message or choose an .eml file first.'; return; }
+  const sms = t.length < 600 && !/^(?:from|subject|received):/im.test(t);
+  $('#importDialog').close();
+  if (!messageToExpense(t, sms ? 'sms' : 'cash')) { $('#importDialog').showModal(); $('#detected').textContent = 'Could not find an amount. Check the message text.'; }
+};
+$('#clipBtn').onclick = async () => {
+  try { const t = await navigator.clipboard.readText(); if (t.trim()) $('#importForm [name=email]').value = t; else $('#detected').textContent = 'The clipboard is empty.'; }
+  catch { $('#detected').textContent = 'This browser did not allow reading the clipboard. Long-press the box above and choose Paste.'; }
 };
 
 // ---------- Google sign-in and Gmail ----------
 const GOOGLE_CLIENT_ID = '965037199193-cgt7b7jhh00upv8r5bibaniessakiqrm.apps.googleusercontent.com';
 const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 const googleScript = document.createElement('script'); googleScript.src = 'https://accounts.google.com/gsi/client'; googleScript.async = true; document.head.appendChild(googleScript);
-googleScript.onload = () => { google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleLogin }); google.accounts.id.renderButton($('#googleLoginButton'), { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 350 }); };
+googleScript.onload = () => { google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleLogin }); google.accounts.id.renderButton($('#googleLoginButton'), { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: Math.min(350, window.innerWidth - 72) }); };
 function showUser(name) { $('.household .avatar').textContent = (name || 'H')[0].toUpperCase(); $('.household b').textContent = name || 'Home'; }
+$('#accountBtn').onclick = () => {
+  let u = {}; try { u = JSON.parse(sessionStorage.getItem('hearth-google-login')) || {}; } catch {}
+  $('#acctAvatar').textContent = (u.name || 'H')[0].toUpperCase(); $('#acctName').textContent = u.name || 'Home'; $('#acctEmail').textContent = u.email || 'Signed in with Google';
+  $('#acctCount').textContent = `${data.length.toLocaleString('en-IN')} expense${data.length === 1 ? '' : 's'} stored on this device`;
+  $('#accountDialog').showModal();
+};
+function signOut(wipe) {
+  if (wipe) {
+    if (!confirm(`Remove all ${data.length} expenses, budgets, rules and orders from this device? This can't be undone. Export a CSV first if you want a copy.`)) return;
+    [KEY, SETTINGS_KEY, DISMISSED_KEY, ORDERS_KEY, UI_KEY].forEach(k => localStorage.removeItem(k)); data = []; orders = [];
+  }
+  sessionStorage.removeItem('hearth-google-login');
+  try { google.accounts.id.disableAutoSelect(); } catch {}
+  $('#accountDialog').close(); $('#appShell').classList.add('hidden'); $('#loginGate').classList.remove('hidden');
+  history.replaceState(null, '', location.pathname);
+}
+$('#signOutBtn').onclick = () => signOut(false);
+$('#wipeBtn').onclick = () => signOut(true);
 function enterApp() { $('#appShell').classList.remove('hidden'); $('#loginGate').classList.add('hidden'); routeFromHash(); }
 function onGoogleLogin(response) {
   try {
@@ -517,20 +586,22 @@ function onGoogleLogin(response) {
     const name = payload.given_name || payload.name || 'Home';
     sessionStorage.setItem('hearth-google-login', JSON.stringify({ name, email: payload.email || '' }));
     showUser(name); enterApp(); $('#gmailDialog').showModal();
-  } catch { alert('Could not complete Google sign-in. Please try again.'); }
+  } catch { notify('Could not complete Google sign-in. Please try again.'); }
 }
 $('#gmailBtn').onclick = () => { if (!sessionStorage.getItem('hearth-google-login')) { $('#loginGate').classList.remove('hidden'); return; } $('#gmailDialog').showModal(); };
 $('#bankSelect').onchange = () => $('#customBankWrap').classList.toggle('hidden', $('#bankSelect').value !== 'Other (enter below)');
 $('#gmailConsent').onclick = () => {
   const selectedBank = $('#bankSelect').value, bank = selectedBank === 'Other (enter below)' ? $('#customBank').value.trim() : selectedBank;
-  if (!bank) { alert('Choose or enter a bank name first.'); return; }
-  if (!window.google?.accounts?.oauth2) { alert('Google sign-in is still loading. Please try again.'); return; }
+  if (!bank) { notify('Choose or enter a bank name first.'); return; }
+  if (!window.google?.accounts?.oauth2) { notify('Google sign-in is still loading. Please try again.'); return; }
   google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: GMAIL_SCOPE, callback: async response => {
-    if (response.error) { alert('Google permission was not granted: ' + response.error); return; }
+    if (response.error) { notify('Google permission was not granted: ' + response.error); return; }
     $('#gmailDialog').close();
+    GMAIL_DAYS = +$('#gmailDays').value || 90;
+    notify('Reading your bank emails. This can take a minute for several months.', 'Importing…');
     let msg = await importGmail(response.access_token, bank);
     if ($('#readOrders').checked) msg += '\n\n' + await importOrders(response.access_token);
-    alert(msg);
+    $('#noticeDialog').close(); notify(msg, 'Import finished');
   } }).requestAccessToken({ prompt: 'consent' });
 };
 
