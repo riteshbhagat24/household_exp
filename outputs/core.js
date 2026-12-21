@@ -32,7 +32,7 @@ function saveSettings() {
 }
 function dismissedGmailIds() { return readJSON(DISMISSED_KEY, []); }
 function currentUserName() {
-  try { return JSON.parse(sessionStorage.getItem('hearth-google-login') || '{}').name || 'You'; } catch { return 'You'; }
+  try { return JSON.parse(localStorage.getItem('hearth-google-login') || '{}').name || 'You'; } catch { return 'You'; }
 }
 
 // ---------- Formatting ----------

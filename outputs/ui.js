@@ -562,7 +562,7 @@ const googleScript = document.createElement('script'); googleScript.src = 'https
 googleScript.onload = () => { google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleLogin }); google.accounts.id.renderButton($('#googleLoginButton'), { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: Math.min(350, window.innerWidth - 72) }); };
 function showUser(name) { $('.household .avatar').textContent = (name || 'H')[0].toUpperCase(); $('.household b').textContent = name || 'Home'; }
 $('#accountBtn').onclick = () => {
-  let u = {}; try { u = JSON.parse(sessionStorage.getItem('hearth-google-login')) || {}; } catch {}
+  let u = {}; try { u = JSON.parse(localStorage.getItem('hearth-google-login')) || {}; } catch {}
   $('#acctAvatar').textContent = (u.name || 'H')[0].toUpperCase(); $('#acctName').textContent = u.name || 'Home'; $('#acctEmail').textContent = u.email || 'Signed in with Google';
   $('#acctCount').textContent = `${data.length.toLocaleString('en-IN')} expense${data.length === 1 ? '' : 's'} stored on this device`;
   $('#accountDialog').showModal();
@@ -572,7 +572,7 @@ function signOut(wipe) {
     if (!confirm(`Remove all ${data.length} expenses, budgets, rules and orders from this device? This can't be undone. Export a CSV first if you want a copy.`)) return;
     [KEY, SETTINGS_KEY, DISMISSED_KEY, ORDERS_KEY, UI_KEY].forEach(k => localStorage.removeItem(k)); data = []; orders = [];
   }
-  sessionStorage.removeItem('hearth-google-login');
+  localStorage.removeItem('hearth-google-login');
   try { google.accounts.id.disableAutoSelect(); } catch {}
   $('#accountDialog').close(); $('#appShell').classList.add('hidden'); $('#loginGate').classList.remove('hidden');
   history.replaceState(null, '', location.pathname);
@@ -584,11 +584,11 @@ function onGoogleLogin(response) {
   try {
     const payload = JSON.parse(atob(response.credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     const name = payload.given_name || payload.name || 'Home';
-    sessionStorage.setItem('hearth-google-login', JSON.stringify({ name, email: payload.email || '' }));
+    localStorage.setItem('hearth-google-login', JSON.stringify({ name, email: payload.email || '' }));
     showUser(name); enterApp(); $('#gmailDialog').showModal();
   } catch { notify('Could not complete Google sign-in. Please try again.'); }
 }
-$('#gmailBtn').onclick = () => { if (!sessionStorage.getItem('hearth-google-login')) { $('#loginGate').classList.remove('hidden'); return; } $('#gmailDialog').showModal(); };
+$('#gmailBtn').onclick = () => { if (!localStorage.getItem('hearth-google-login')) { $('#loginGate').classList.remove('hidden'); return; } $('#gmailDialog').showModal(); };
 $('#bankSelect').onchange = () => $('#customBankWrap').classList.toggle('hidden', $('#bankSelect').value !== 'Other (enter below)');
 $('#gmailConsent').onclick = () => {
   const selectedBank = $('#bankSelect').value, bank = selectedBank === 'Other (enter below)' ? $('#customBank').value.trim() : selectedBank;
@@ -608,5 +608,5 @@ $('#gmailConsent').onclick = () => {
 // ---------- Start ----------
 fillSelect($('#period'), [], ''); $('#period').innerHTML = PERIODS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 if (matchOrders()) localStorage.setItem(KEY, JSON.stringify(data));
-try { const user = JSON.parse(sessionStorage.getItem('hearth-google-login')); if (user) { showUser(user.name); enterApp(); } } catch {}
+try { const user = JSON.parse(localStorage.getItem('hearth-google-login')); if (user) { showUser(user.name); enterApp(); } } catch {}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
