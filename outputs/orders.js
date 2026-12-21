@@ -17,7 +17,7 @@ const STORES = [
   { name: 'Flipkart', from: /flipkart/i, names: /flipkart/i, place: 'Online shopping', category: 'Shopping' },
   { name: 'Myntra', from: /myntra/i, names: /myntra/i, place: 'Online shopping', category: 'Shopping' },
 ];
-const ORDER_QUERY = 'from:(blinkit OR grofers OR zepto OR swiggy OR zomato OR bigbasket OR jiomart OR amazon.in OR flipkart OR myntra) subject:(order OR receipt OR invoice OR delivered OR bill) newer_than:90d';
+const ORDER_QUERY = 'from:(blinkit OR grofers OR zepto OR swiggy OR zomato OR bigbasket OR jiomart OR amazon.in OR flipkart OR myntra) subject:(order OR receipt OR invoice OR delivered OR bill)';
 // Shipping updates, cancellations and marketing repeat or contradict the order email.
 const ORDER_SKIP = /cancel|refund|return|out for delivery|shipped|dispatched|arriving|on (?:its|the) way|rate|review|feedback|offer|% off|\bsale\b|deal|otp|password|sign in|survey|payment (?:failed|pending)|replacement/i;
 // Lines that carry a price but are not something bought.
@@ -106,7 +106,7 @@ function pendingOrders() { return orders.filter(o => !o.matchedTo && !o.dismisse
 
 async function importOrders(token) {
   try {
-    const { messages } = await searchGmail(token, ORDER_QUERY);
+    const { messages } = await searchGmail(token, `${ORDER_QUERY} newer_than:${GMAIL_DAYS}d`);
     const known = new Set(orders.map(o => o.id)), todo = messages.filter(m => !known.has(m.id));
     const seen = new Set(orders.map(o => o.store + '|' + (o.orderId || o.date + o.total)));
     let found = 0, read = 0;
